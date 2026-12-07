@@ -1,0 +1,57 @@
+# Brings your copy of Lichtval up to date with the newest version, in one
+# commit on your branch. Run it under Actions, "Update Lichtval", "Run
+# workflow". Your photos and texts (content/) are never touched.
+#
+# A copy made with "Use this template" is not linked to Lichtval, so it does
+# not update by itself; this workflow is that link.
+name: Update Lichtval
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  update:
+    if: github.repository != 'nwesterlaken/lichtval'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take everything but your content from the newest Lichtval
+        run: |
+          git fetch --depth 1 https://github.com/nwesterlaken/lichtval.git main
+          # Every top-level file and folder of Lichtval, except content/ (yours)
+          # and .github/ (GitHub does not let a workflow change workflows).
+          for entry in $(git ls-tree --name-only FETCH_HEAD); do
+            case "$entry" in content|.github) continue ;; esac
+            git rm -rq --ignore-unmatch -- "$entry"
+            git checkout FETCH_HEAD -- "$entry"
+          done
+          echo "VERSION=$(git show FETCH_HEAD:package.json | jq -r .version)" >> "$GITHUB_ENV"
+          if ! git diff --quiet FETCH_HEAD -- .github; then
+            echo "::warning::Lichtval's workflows (.github/) changed too. Copy them by hand from github.com/nwesterlaken/lichtval if you want them."
+          fi
+
+      - name: Commit
+        id: commit
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Already up to date with Lichtval $VERSION."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898099+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Update Lichtval to $VERSION"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Updated to Lichtval $VERSION. Read what changed: https://github.com/nwesterlaken/lichtval/blob/main/CHANGELOG.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # A commit made here does not start other workflows by itself.
+      - name: Publish on GitHub Pages
+        if: steps.commit.outputs.changed == 'true' && vars.DEPLOY_PAGES == 'true'
+        run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
