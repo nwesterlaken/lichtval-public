@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+{%- assign theme = settings.theme | default: "light" -%}
+{%- assign typography = settings.typography | default: "classic" -%}
+<html lang="{{ site.language }}" data-theme="{{ theme }}" data-typography="{{ typography }}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    {% assign site_title = settings.site_title | default: "Lichtval" %}
+    {% assign site_desc = settings.site_description | default: site_title %}
+
+    <title>{% if title %}{{ title }} — {% endif %}{{ site_title }}</title>
+    {% if draft %}<meta name="robots" content="noindex">{% endif %}
+    <meta name="description" content="{{ description | default: site_desc }}">
+
+    {%- comment -%} Preload only the fonts of the chosen typography. {%- endcomment -%}
+    {% case typography %}
+      {% when "modern" %}{% assign fonts = "inter" %}
+      {% when "editorial" %}{% assign fonts = "playfair-display,source-sans-3" %}
+      {% when "geometric" %}{% assign fonts = "montserrat,inter" %}
+      {% when "timeless" %}{% assign fonts = "cormorant-garamond,lato-400" %}
+      {% when "warm" %}{% assign fonts = "dm-serif-display,dm-sans" %}
+      {% else %}{% assign fonts = "newsreader,inter" %}
+    {% endcase %}
+    {% assign font_list = fonts | split: "," %}
+    {% for font in font_list %}
+      <link rel="preload" href="/assets/fonts/{{ font }}.woff2" as="font" type="font/woff2" crossorigin>
+    {% endfor %}
+    <link rel="stylesheet" href="/assets/css/style.css">
+
+    <meta property="og:site_name" content="{{ site_title }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ title | default: site_title }}">
+    <meta property="og:description" content="{{ description | default: site_desc }}">
+    {%- comment %} Absolute addresses only when the site's address is known. {% endcomment %}
+    {% if site.url != "" %}
+      {% if coverImage %}
+        <meta property="og:image" content="{{ site.url }}{% imageUrl coverImage, 1200, "jpeg" %}">
+      {% endif %}
+      <meta property="og:url" content="{{ site.url }}{{ page.url }}">
+      <link rel="canonical" href="{{ site.url }}{{ page.url }}">
+    {% endif %}
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="site-logo">
+        {%- if settings.logo %}
+          {% image settings.logo, site_title, "200px", "eager" %}
+        {%- else %}
+          <span class="site-wordmark">{{ site_title }}</span>
+        {%- endif %}
+      </a>
+      <nav class="site-nav">
+        <a href="/"{% if page.url == "/" %} class="active"{% endif %}>{{ t.work }}</a>
+        {% assign nav_pages = collections.page | sort: "data.nav_order" %}
+        {% for p in nav_pages %}
+          {% if p.data.nav_order %}
+            <a href="{{ p.url }}"{% if page.url == p.url %} class="active"{% endif %}>{{ p.data.title }}</a>
+          {% endif %}
+        {% endfor %}
+      </nav>
+    </header>
+
+    <main class="site-main">
+      {{ content }}
+    </main>
+
+    <footer class="site-footer">
+      {% assign footer_name = settings.footer_text | default: site_title %}
+      <span>&copy; {{ "now" | date: "%Y" }} {{ footer_name }}</span>
+      {% if settings.social.email != blank or settings.social.instagram != blank %}
+        <span class="footer-social">
+          {% if settings.social.email != blank %}
+            <a href="mailto:{{ settings.social.email }}">{{ t.email }}</a>
+          {% endif %}
+          {% if settings.social.instagram != blank %}
+            <a href="{{ settings.social.instagram }}">Instagram</a>
+          {% endif %}
+        </span>
+      {% endif %}
+    </footer>
+
+  </body>
+</html>

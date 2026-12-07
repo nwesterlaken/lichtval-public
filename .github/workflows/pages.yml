@@ -1,0 +1,49 @@
+# Publishes the site on GitHub Pages. Off by default: set the repository
+# variable DEPLOY_PAGES to "true" (Settings, Secrets and variables, Actions,
+# Variables) and choose "GitHub Actions" as the source under Settings, Pages.
+# The admin cannot run on GitHub Pages; host it separately (see docs/setup.md).
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_PAGES == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci
+      - name: Build
+        run: |
+          # With a custom domain base_path is empty; otherwise it is /<repo>.
+          npm run build
+          npm run check
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          PATH_PREFIX: ${{ steps.pages.outputs.base_path }}/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

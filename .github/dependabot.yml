@@ -1,0 +1,41 @@
+# Monthly dependency updates. Minor and patch updates arrive as one grouped
+# pull request per part and are merged automatically once CI passes (see the
+# automerge job in workflows/ci.yml); major versions come separately and wait
+# for a human look.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      site-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /admin
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      admin-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Node itself: only patch and minor updates. A new major version is often
+  # not a long-term support (LTS) release; move to the next LTS by hand.
+  - package-ecosystem: docker
+    directories: [/, /admin]
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]

@@ -1,0 +1,482 @@
+---
+import { u } from '../../lib/base.ts';
+// One screen to create or edit a series: details, layout and photos.
+import Shell from '../../components/Shell.astro';
+import Choices from '../../components/Choices.astro';
+import { t } from '../../lib/i18n.ts';
+import { isSlug } from '../../lib/slug.ts';
+
+const param = Astro.params.slug || '';
+const isNew = param === 'new';
+if (!isNew && !isSlug(param)) return Astro.redirect(u('/series'));
+const thisYear = new Date().getFullYear();
+---
+
+<Shell title={isNew ? t('editor.new_title') : param} active="series">
+  <Fragment slot="actions">
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+    {!isNew && <a id="view" class="button button--quiet" target="_blank" rel="noopener">{t('editor.view')}</a>}
+    <button id="save" class="button" type="submit" form="editor" disabled>{t('common.save')}</button>
+  </Fragment>
+
+  <p id="loading" class="hint" hidden={isNew}>{t('common.loading')}</p>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <form id="editor" data-slug={isNew ? '' : param} hidden={!isNew} novalidate>
+    <label class="field field--short">
+      <span class="field-label">{t('editor.year')}</span>
+      <span class="field-description">{t('editor.year_hint')}</span>
+      <input name="year" type="text" inputmode="numeric" maxlength="4" value={isNew ? String(thisYear) : ''} required />
+    </label>
+    <label class="field">
+      <span class="field-label">{t('editor.title')}</span>
+      <input name="title" type="text" maxlength="120" required />
+      <span id="address" class="hint address"></span>
+    </label>
+    <label class="field check">
+      <input name="draft" type="checkbox" />
+      <span>
+        <span class="field-label">{t('editor.draft')}</span>
+        <span class="field-description">{t('editor.draft_hint')}</span>
+      </span>
+    </label>
+    <label class="field">
+      <span class="field-label">{t('editor.description')}</span>
+      <span class="field-description">{t('editor.description_hint')}</span>
+      <textarea name="description" rows="3" maxlength="2000"></textarea>
+    </label>
+
+    <div class="field">
+      <span class="field-label">{t('editor.photos')}</span>
+      <span class="field-description">{t('editor.photos_hint')}</span>
+      <ol id="photos" class="photos"></ol>
+      <label id="drop" class="drop">
+        <input id="files" type="file" accept="image/*" multiple />
+        <strong>{t('editor.drop')}</strong>
+        <span>{t('editor.drop_or')}</span>
+      </label>
+    </div>
+
+    <div class="field">
+      <span class="field-label">{t('editor.layout')}</span>
+      <span class="field-description">{t('editor.layout_hint')}</span>
+      <Choices name="series_layout" label={t('editor.layout')} withDefault />
+    </div>
+
+    {!isNew && (
+      <div class="danger">
+        <div>
+          <span class="field-label">{t('editor.delete')}</span>
+          <span class="field-description">{t('editor.delete_hint')}</span>
+        </div>
+        <button id="delete" type="button" class="button button--danger">{t('editor.delete')}</button>
+      </div>
+    )}
+  </form>
+
+  <style is:global>
+    .address { display: block; margin-top: 6px; word-break: break-all; }
+    .drop {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+      margin: 12px 0 0; padding: 28px 16px;
+      border: 1px dashed var(--field-border); border-radius: 8px; background: var(--panel);
+      color: var(--muted); text-align: center; cursor: pointer;
+    }
+    .drop strong { color: var(--text); font-size: 14px; font-weight: 500; }
+    .drop.is-over { border-color: var(--accent); background: #f1f4fd; }
+    .drop input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+    .photos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .photos:empty { display: none; }
+    .photo { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: grab; }
+    .photo.is-dragging { opacity: 0.4; }
+    .photo.is-target { outline: 2px solid var(--accent); }
+    .photo.is-cover { border-color: var(--accent); }
+    .photo figure { margin: 0; position: relative; }
+    .photo img { width: 100%; height: 130px; object-fit: contain; background: #f1f1f1; border-radius: 4px; display: block; }
+    .photo.is-busy img { opacity: 0.45; }
+    .photo.is-failed img { outline: 2px solid var(--danger); }
+    .photo .nr { position: absolute; top: 6px; left: 6px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 12px; padding: 0 6px; border-radius: 4px; }
+    .photo .cover-badge { position: absolute; top: 6px; right: 6px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 500; padding: 0 8px; border-radius: 999px; }
+    .photo .cover-badge.is-auto { background: rgba(0, 0, 0, 0.55); font-weight: 400; }
+    .photo .name { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .photo input[type="text"] { margin-top: 6px; font-size: 13px; padding: 4px 8px; min-height: 30px; }
+    .photo .tools { display: flex; gap: 4px; margin-top: 6px; }
+    .photo .tools button {
+      flex: 1; min-width: 0; height: 28px; font: inherit; font-size: 12px; padding: 0 4px;
+      border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text-2); cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .photo .tools button:hover { background: var(--selected); }
+    .photo .tools button:disabled { opacity: 0.35; cursor: default; }
+    .photo .tools .make-cover { flex: 2; }
+    .photo .tools .make-cover[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+    .photo .tools .remove { color: var(--danger); }
+    .danger {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      margin-top: 48px; padding: 16px; border: 1px solid #fecdca; border-radius: 8px; background: var(--panel);
+    }
+    .danger .field-description { margin: 0; }
+  </style>
+
+  <script>
+    import { $, api, choiceGroup, escapeHtml, go, postJson, savedMessage, siteUrl } from '../../scripts/api.ts';
+    import { u } from '../../lib/base.ts';
+    import { resizePhoto } from '../../scripts/resize.ts';
+    import { locale, t } from '../../lib/i18n.ts';
+    import { isYear, seriesSlug, slugify } from '../../lib/slug.ts';
+
+    type Item = {
+      id: number;
+      /** Existing photo: repository path and blob (for the thumbnail). */
+      path?: string;
+      sha?: string | null;
+      /** New photo: the resized file, its preview, and its blob once uploaded. */
+      preview?: string;
+      upload?: string;
+      pending?: Promise<void>;
+      failed?: boolean;
+      filename: string;
+      caption: string;
+    };
+
+    const form = $<HTMLFormElement>('editor');
+    const list = $<HTMLOListElement>('photos');
+    const saveButton = $<HTMLButtonElement>('save');
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    let slug: string | null = form.dataset.slug || null;
+
+    let items: Item[] = [];
+    let coverId: number | null = null;
+    let nextId = 1;
+    let dragId: number | null = null;
+    let savedState = '';
+    const layout = choiceGroup('series_layout', changed);
+
+    function showError(message: string) {
+      $('error').textContent = message;
+      $('error').hidden = !message;
+    }
+    function setStatus(message: string, ok = false) {
+      $('status').textContent = message;
+      $('status').classList.toggle('is-ok', ok);
+    }
+
+    // --- State ---
+
+    function payload() {
+      const coverIndex = items.findIndex((i) => i.id === coverId);
+      return {
+        slug,
+        year: field('year').value.trim(),
+        title: field('title').value.trim(),
+        draft: field('draft').checked,
+        description: field('description').value.trim(),
+        layout: layout.get(),
+        cover: coverIndex === -1 ? null : coverIndex,
+        photos: items.map((i) => ({
+          ...(i.path ? { path: i.path } : { upload: i.upload ?? `pending-${i.id}` }),
+          filename: i.filename,
+          caption: i.caption.trim(),
+        })),
+      };
+    }
+    const isDirty = () => JSON.stringify(payload()) !== savedState;
+
+    function changed() {
+      saveButton.disabled = !isDirty();
+      if (isDirty()) setStatus('');
+      updateAddress();
+    }
+
+    function updateAddress() {
+      const title = field('title').value.trim();
+      const year = field('year').value.trim();
+      const site = siteUrl();
+      if (slug) {
+        $('address').textContent = t('editor.address_fixed', { url: `${site}/${slug}/` });
+      } else {
+        const next = slugify(title) && isYear(year) ? seriesSlug(title, year) : '…';
+        $('address').textContent = t('editor.address_new', { url: `${site}/${next}/` });
+      }
+    }
+
+    function load(data: any) {
+      slug = data.slug;
+      field('year').value = data.year;
+      field('title').value = data.title;
+      field('draft').checked = data.draft;
+      field('description').value = data.description;
+      layout.set(data.layout);
+      items = data.photos.map((p: any) => ({ id: nextId++, path: p.path, sha: p.sha, filename: p.filename, caption: p.caption }));
+      coverId = data.cover === null ? null : items[data.cover]?.id ?? null;
+      $('page-title').textContent = data.title;
+      document.title = `${data.title} · Lichtval`;
+      const view = document.getElementById('view') as HTMLAnchorElement | null;
+      if (view) view.href = `${siteUrl()}/${data.slug}/`;
+      render();
+      savedState = JSON.stringify(payload());
+      changed();
+    }
+
+    // --- Photos ---
+
+    let uploading = 0;
+    let uploaded = 0;
+    let queue: Promise<void> = Promise.resolve();
+
+    function progress() {
+      setStatus(uploading ? t('editor.uploading', { done: uploaded, total: uploaded + uploading }) : '');
+    }
+
+    async function addFiles(files: FileList | File[]) {
+      showError('');
+      const images = [...files].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|tiff?)$/i.test(f.name));
+      images.sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true }));
+      const failed: string[] = [];
+      const added: Item[] = images.map((file) => ({ id: nextId++, filename: file.name, caption: '' }));
+      items.push(...added);
+      render();
+      changed();
+      setStatus(t('editor.resizing'));
+      for (const [n, file] of images.entries()) {
+        const item = added[n];
+        try {
+          const jpeg = await resizePhoto(file);
+          item.preview = URL.createObjectURL(jpeg);
+          // Uploads run one after another in the background while you keep editing.
+          uploading++;
+          item.pending = queue = queue.then(() => upload(item, jpeg));
+        } catch {
+          items = items.filter((i) => i !== item);
+          failed.push(file.name);
+        }
+        renderItem(item);
+      }
+      render();
+      progress();
+      if (failed.length) showError(t('editor.unreadable', { names: failed.join(', ') }));
+    }
+
+    async function upload(item: Item, jpeg: Blob) {
+      try {
+        const { sha } = await api('/api/photo', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg });
+        item.upload = sha;
+        item.failed = false;
+      } catch (err) {
+        item.failed = true;
+        showError((err as Error).message);
+      } finally {
+        uploading--;
+        uploaded++;
+        if (!uploading) uploaded = 0;
+        progress();
+        renderItem(item);
+        changed();
+      }
+    }
+
+    function move(id: number, delta: number) {
+      const from = items.findIndex((i) => i.id === id);
+      const to = from + delta;
+      if (to < 0 || to >= items.length) return;
+      const [item] = items.splice(from, 1);
+      items.splice(to, 0, item);
+      render();
+      changed();
+    }
+
+    function remove(id: number) {
+      const item = items.find((i) => i.id === id);
+      if (item?.preview) URL.revokeObjectURL(item.preview);
+      items = items.filter((i) => i.id !== id);
+      if (coverId === id) coverId = null;
+      render();
+      changed();
+    }
+
+    function setCover(id: number) {
+      coverId = coverId === id ? null : id;
+      render();
+      changed();
+    }
+
+    const tiles = new Map<number, HTMLLIElement>();
+
+    function thumbSrc(item: Item) {
+      if (item.preview) return item.preview;
+      return item.sha ? u(`/api/thumb?sha=${item.sha}`) : '';
+    }
+
+    /** Updates one tile in place, so typing in a caption is never interrupted. */
+    function renderItem(item: Item) {
+      const li = tiles.get(item.id);
+      if (!li) return;
+      const busy = !item.path && !item.upload && !item.failed;
+      li.classList.toggle('is-busy', busy);
+      li.classList.toggle('is-failed', !!item.failed);
+      const img = li.querySelector('img')!;
+      const src = thumbSrc(item);
+      if (src && img.getAttribute('src') !== src) img.src = src;
+    }
+
+    function render() {
+      list.innerHTML = '';
+      tiles.clear();
+      const coverIndex = items.findIndex((i) => i.id === coverId);
+      items.forEach((item, index) => {
+        const isCover = coverIndex === -1 ? index === 0 : index === coverIndex;
+        const li = document.createElement('li');
+        li.className = 'photo' + (isCover && coverIndex !== -1 ? ' is-cover' : '');
+        li.draggable = true;
+        const badge = isCover
+          ? `<span class="cover-badge${coverIndex === -1 ? ' is-auto' : ''}">${t(coverIndex === -1 ? 'editor.cover_auto' : 'editor.cover')}</span>`
+          : '';
+        li.innerHTML = `
+          <figure><img alt="" loading="lazy"><span class="nr">${index + 1}</span>${badge}</figure>
+          <span class="name" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</span>
+          <input type="text" maxlength="200" placeholder="${t('editor.caption')}" aria-label="${t('editor.caption_of', { nr: index + 1 })}">
+          <div class="tools">
+            <button type="button" data-act="left" title="${t('editor.earlier')}" aria-label="${t('editor.earlier')}" ${index === 0 ? 'disabled' : ''}>←</button>
+            <button type="button" data-act="right" title="${t('editor.later')}" aria-label="${t('editor.later')}" ${index === items.length - 1 ? 'disabled' : ''}>→</button>
+            <button type="button" data-act="cover" class="make-cover" title="${t('editor.make_cover')}" aria-pressed="${isCover && coverIndex !== -1}">★ ${t('editor.cover')}</button>
+            <button type="button" data-act="remove" class="remove" title="${t('editor.remove')}" aria-label="${t('editor.remove')}">✕</button>
+          </div>`;
+        const caption = li.querySelector('input')!;
+        caption.value = item.caption;
+        caption.addEventListener('input', () => {
+          item.caption = caption.value;
+          changed();
+        });
+        li.querySelector('[data-act="left"]')!.addEventListener('click', () => move(item.id, -1));
+        li.querySelector('[data-act="right"]')!.addEventListener('click', () => move(item.id, 1));
+        li.querySelector('[data-act="cover"]')!.addEventListener('click', () => setCover(item.id));
+        li.querySelector('[data-act="remove"]')!.addEventListener('click', () => remove(item.id));
+        li.addEventListener('dragstart', (e) => {
+          if ((e.target as HTMLElement).tagName === 'INPUT') return e.preventDefault();
+          dragId = item.id;
+          li.classList.add('is-dragging');
+        });
+        li.addEventListener('dragend', () => li.classList.remove('is-dragging'));
+        li.addEventListener('dragover', (e) => {
+          if (dragId === null) return;
+          e.preventDefault();
+          li.classList.add('is-target');
+        });
+        li.addEventListener('dragleave', () => li.classList.remove('is-target'));
+        li.addEventListener('drop', (e) => {
+          if (dragId === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          li.classList.remove('is-target');
+          if (dragId !== item.id) {
+            const from = items.findIndex((i) => i.id === dragId);
+            const [moved] = items.splice(from, 1);
+            items.splice(items.findIndex((i) => i.id === item.id), 0, moved);
+            render();
+            changed();
+          }
+          dragId = null;
+        });
+        list.appendChild(li);
+        tiles.set(item.id, li);
+        renderItem(item);
+      });
+    }
+
+    const drop = $<HTMLLabelElement>('drop');
+    $<HTMLInputElement>('files').addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.files) addFiles(input.files);
+      input.value = '';
+    });
+    drop.addEventListener('dragover', (e) => {
+      if (dragId !== null) return;
+      e.preventDefault();
+      drop.classList.add('is-over');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('is-over');
+      if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files);
+    });
+
+    // --- Saving ---
+
+    form.addEventListener('input', changed);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = payload();
+      const problem = !slugify(data.title)
+        ? t('editor.need_title')
+        : !isYear(data.year)
+          ? t('editor.need_year')
+          : !items.length
+            ? t('editor.need_photos')
+            : '';
+      if (problem) return showError(problem);
+      showError('');
+      saveButton.disabled = true;
+      saveButton.textContent = t('common.saving');
+      try {
+        if (items.some((i) => i.pending && !i.upload)) {
+          setStatus(t('editor.wait_uploads'));
+          await Promise.all(items.map((i) => i.pending));
+          if (items.some((i) => !i.path && !i.upload)) throw new Error(t('error.server'));
+        }
+        const result = await postJson('/api/series/save', payload());
+        if (result.created) {
+          savedState = JSON.stringify(payload());
+          go(`/series/${result.slug}?saved=1`);
+          return;
+        }
+        load(await api(`/api/series/${result.slug}`));
+        setStatus(savedMessage(), true);
+      } catch (err) {
+        showError((err as Error).message);
+        setStatus('');
+      } finally {
+        saveButton.textContent = t('common.save');
+        saveButton.disabled = !isDirty();
+      }
+    });
+
+    document.getElementById('delete')?.addEventListener('click', async () => {
+      if (!slug || !confirm(t('editor.delete_confirm', { title: field('title').value }))) return;
+      try {
+        await postJson('/api/series/delete', { slug });
+        savedState = JSON.stringify(payload()); // nothing left to lose
+        go('/series');
+      } catch (err) {
+        showError((err as Error).message);
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty()) e.preventDefault();
+    });
+
+    (async () => {
+      try {
+        if (!slug) {
+          layout.set('default');
+          savedState = JSON.stringify(payload());
+          updateAddress();
+          field('title').focus();
+          return;
+        }
+        load(await api(`/api/series/${slug}`));
+        form.hidden = false;
+        if (new URLSearchParams(location.search).has('saved')) {
+          setStatus(savedMessage(), true);
+          history.replaceState(null, '', location.pathname);
+        }
+      } catch (err) {
+        showError((err as Error).message);
+      } finally {
+        $('loading').hidden = true;
+      }
+    })();
+  </script>
+</Shell>

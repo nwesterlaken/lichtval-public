@@ -1,0 +1,163 @@
+---
+layout: base.liquid
+---
+
+{% assign style = layout_style %}
+{% if style == blank or style == "default" %}
+  {% assign style = settings.series_layout | default: "story" %}
+{% endif %}
+{% if style == "single" %}{% assign style = "story" %}{% endif %}
+
+<article class="gallery-page gallery-page--{{ style }}">
+  {% if draft %}
+    <p class="draft-notice">{{ t.draft_notice }}</p>
+  {% endif %}
+  <header class="gallery-header">
+    <h1>{{ title }}</h1>
+    <p class="gallery-meta">{{ year }} &middot; {{ photos.size }} {{ t.photos }}</p>
+    {% if description %}
+      <p class="gallery-description">{{ description }}</p>
+    {% endif %}
+  </header>
+
+  {% if style == "story" or style == "pairs" %}
+    {% if style == "story" %}
+      {% assign sizes = "(min-width: 1164px) 1100px, 100vw" %}
+    {% else %}
+      {% assign sizes = "(min-width: 1164px) 540px, (min-width: 700px) 50vw, 100vw" %}
+    {% endif %}
+    <div class="gallery-{{ style }}">
+      {% for photo in photos %}
+        {% assign photo_alt = photo.caption | default: title %}
+        {% if forloop.index <= 2 %}{% assign loading = "eager" %}{% else %}{% assign loading = "lazy" %}{% endif %}
+        <figure class="gallery-photo">
+          <a href="{% imageUrl photo.image, 2000 %}" class="lightbox-trigger" data-caption="{{ photo.caption }}">
+            {% image photo.image, photo_alt, sizes, loading %}
+          </a>
+          {% if photo.caption %}
+            <figcaption>{{ photo.caption }}</figcaption>
+          {% endif %}
+        </figure>
+      {% endfor %}
+    </div>
+
+  {% else %}
+    {% if photos.size > 0 %}
+      {% assign hero = photos[0] %}
+      {% assign hero_alt = hero.caption | default: title %}
+      <figure class="gallery-hero">
+        <a href="{% imageUrl hero.image, 2000 %}" class="lightbox-trigger" data-caption="{{ hero.caption }}">
+          {% image hero.image, hero_alt, "(min-width: 924px) 860px, 100vw", "eager" %}
+        </a>
+      </figure>
+    {% endif %}
+    <div class="gallery-{{ style }}">
+      {% for photo in photos offset: 1 %}
+        {% assign photo_alt = photo.caption | default: title %}
+        <figure class="gallery-photo">
+          <a href="{% imageUrl photo.image, 2000 %}" class="lightbox-trigger" data-caption="{{ photo.caption }}">
+            {% image photo.image, photo_alt, "(min-width: 924px) 280px, (min-width: 640px) 33vw, 50vw" %}
+          </a>
+          {% if photo.caption %}
+            <figcaption>{{ photo.caption }}</figcaption>
+          {% endif %}
+        </figure>
+      {% endfor %}
+    </div>
+  {% endif %}
+</article>
+
+{% assign other_series = "" | split: "" %}
+{% for g in collections.series %}
+  {% unless g.url == page.url %}
+    {% assign other_series = other_series | push: g %}
+  {% endunless %}
+{% endfor %}
+
+{% if other_series.size > 0 %}
+  <aside class="related">
+    <h2>{{ t.more_work }}</h2>
+    {% assign related = other_series | slice: 0, 6 %}
+    {% render "card-rows.liquid", items: related, sizes: "(min-width: 640px) 240px, 50vw", eager: 0, show_year: true %}
+  </aside>
+{% endif %}
+
+<!-- Lightbox -->
+<div id="lightbox" class="lightbox">
+  <div class="lightbox-backdrop"></div>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+  <button class="lightbox-close" aria-label="{{ t.close }}">&times;</button>
+  <button class="lightbox-prev" aria-label="{{ t.previous }}">&#8249;</button>
+  <button class="lightbox-next" aria-label="{{ t.next }}">&#8250;</button>
+  <div class="lightbox-counter">
+    <span id="lightbox-current">1</span> / <span id="lightbox-total">1</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var lightbox = document.getElementById("lightbox");
+  var lbImg = document.getElementById("lightbox-img");
+  var lbCaption = document.getElementById("lightbox-caption");
+  var lbCurrent = document.getElementById("lightbox-current");
+  var lbTotal = document.getElementById("lightbox-total");
+  var triggers = document.querySelectorAll(".lightbox-trigger");
+  var idx = 0;
+
+  lbTotal.textContent = triggers.length;
+
+  function open(i) {
+    idx = i;
+    update();
+    lightbox.classList.add("is-open");
+    document.body.style.overflow = "hidden";
+  }
+
+  function close() {
+    lightbox.classList.remove("is-open");
+    document.body.style.overflow = "";
+  }
+
+  function update() {
+    var t = triggers[idx];
+    lbImg.src = t.href;
+    lbImg.alt = t.dataset.caption || "";
+    lbCaption.textContent = t.dataset.caption || "";
+    lbCurrent.textContent = idx + 1;
+    // Preload the next photo so paging feels instant
+    new Image().src = triggers[(idx + 1) % triggers.length].href;
+  }
+
+  function nav(dir) {
+    idx = (idx + dir + triggers.length) % triggers.length;
+    update();
+  }
+
+  triggers.forEach(function (t, i) {
+    t.addEventListener("click", function (e) {
+      e.preventDefault();
+      open(i);
+    });
+  });
+
+  lightbox.querySelector(".lightbox-backdrop").addEventListener("click", close);
+  lightbox.querySelector(".lightbox-close").addEventListener("click", close);
+  lightbox.querySelector(".lightbox-prev").addEventListener("click", function () { nav(-1); });
+  lightbox.querySelector(".lightbox-next").addEventListener("click", function () { nav(1); });
+
+  document.addEventListener("keydown", function (e) {
+    if (!lightbox.classList.contains("is-open")) return;
+    if (e.key === "Escape") close();
+    if (e.key === "ArrowLeft") nav(-1);
+    if (e.key === "ArrowRight") nav(1);
+  });
+
+  var startX = 0;
+  lightbox.addEventListener("touchstart", function (e) { startX = e.changedTouches[0].screenX; }, { passive: true });
+  lightbox.addEventListener("touchend", function (e) {
+    var diff = e.changedTouches[0].screenX - startX;
+    if (Math.abs(diff) > 50) nav(diff > 0 ? -1 : 1);
+  }, { passive: true });
+})();
+</script>

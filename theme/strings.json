@@ -1,0 +1,26 @@
+{
+  "en": {
+    "work": "Work",
+    "more_work": "More work",
+    "photos": "photos",
+    "draft_notice": "Draft: this series is not listed on the site yet. Only people with the link can see it.",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next",
+    "not_found": "Page not found.",
+    "back_home": "Back to the homepage",
+    "email": "Email"
+  },
+  "nl": {
+    "work": "Werk",
+    "more_work": "Meer werk",
+    "photos": "foto's",
+    "draft_notice": "Concept: deze serie staat nog niet op de site. Alleen wie de link heeft, ziet hem.",
+    "close": "Sluiten",
+    "previous": "Vorige",
+    "next": "Volgende",
+    "not_found": "Pagina niet gevonden.",
+    "back_home": "Terug naar de homepage",
+    "email": "E-mail"
+  }
+}

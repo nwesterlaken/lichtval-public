@@ -1,0 +1,103 @@
+---
+// Page frame for the admin: menu, title bar and the site's language and
+// address for the scripts in the browser.
+import { u } from '../lib/base.ts';
+import { builderUrl } from '../lib/build.ts';
+import { t } from '../lib/i18n.ts';
+import { isLocal } from '../lib/server.ts';
+import '@fontsource-variable/inter';
+import '../styles/admin.css';
+
+interface Props {
+  title: string;
+  active: 'series' | 'pages' | 'settings';
+}
+const { title, active } = Astro.props;
+const session = Astro.locals.session;
+const site = Astro.locals.site;
+const menu = [
+  { heading: t('nav.work'), items: [{ href: u('/series'), label: t('nav.series'), key: 'series' }] },
+  {
+    heading: t('nav.site'),
+    items: [
+      { href: u('/pages'), label: t('nav.pages'), key: 'pages' },
+      { href: u('/settings'), label: t('nav.settings'), key: 'settings' },
+    ],
+  },
+];
+---
+
+<!doctype html>
+<html lang={site.language} data-site-url={site.siteUrl} data-base={u('')} data-builder={!isLocal && builderUrl() ? '1' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · Lichtval</title>
+    <link rel="icon" href={u('/favicon.svg')} type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="shell">
+      <nav class="sidebar" aria-label={t('nav.label')}>
+        <a class="brand" href={u('/series')}>
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+            <circle cx="12" cy="12" r="3.2" fill="currentColor"></circle>
+          </svg>
+          <span>Lichtval</span>
+        </a>
+        {menu.map((group) => (
+          <section>
+            <h3>{group.heading}</h3>
+            <ul>
+              {group.items.map((item) => (
+                <li>
+                  <a
+                    class:list={['item', { active: item.key === active }]}
+                    href={item.href}
+                    aria-current={item.key === active ? 'page' : undefined}
+                  >
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {site.siteUrl && (
+          <ul class="external">
+            <li>
+              <a class="item" href={site.siteUrl} target="_blank" rel="noopener"><span>{t('nav.view_site')} ↗</span></a>
+            </li>
+          </ul>
+        )}
+        <div id="site-status" class="site-status" role="status" aria-live="polite" hidden></div>
+        {session && (
+          <div class="account">
+            {session.name && <span class="account-name" title={session.email}>{session.name}</span>}
+            <button id="logout" type="button" class="link-button">{t('nav.logout')}</button>
+          </div>
+        )}
+      </nav>
+      <div class="main-column">
+        <header class="topbar">
+          <h1 id="page-title">{title}</h1>
+          <div class="topbar-actions"><slot name="actions" /></div>
+        </header>
+        <div class="content">
+          {isLocal && <p class="local-notice">{t('local.notice')}</p>}
+          <slot />
+        </div>
+      </div>
+    </div>
+    <script>
+      import { u } from '../lib/base.ts';
+      import { watchBuild } from '../scripts/build-status.ts';
+      watchBuild();
+      document.getElementById('logout')?.addEventListener('click', async () => {
+        await fetch(u('/api/auth/logout'), { method: 'POST' });
+        location.href = u('/login');
+      });
+    </script>
+  </body>
+</html>

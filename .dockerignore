@@ -1,0 +1,12 @@
+node_modules
+_site
+.cache
+.git
+admin/node_modules
+admin/dist
+docs
+.netlify
+admin/.netlify
+.env
+.env.*
+!.env.example

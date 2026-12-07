@@ -1,0 +1,95 @@
+---
+import Bare from '../components/Bare.astro';
+import { u } from '../lib/base.ts';
+import { hasDemo, readSettings } from '../lib/content.ts';
+import { t } from '../lib/i18n.ts';
+import { storeFor } from '../lib/server.ts';
+
+// The first screen of a fresh copy: replaces running a setup script.
+const site = Astro.locals.site;
+if (!site.welcome) return Astro.redirect(u('/series'));
+
+let demo = false;
+let title = '';
+let error = '';
+try {
+  const store = await storeFor(Astro.request);
+  demo = await hasDemo(store);
+  const settings = await readSettings(store);
+  title = settings.site_title === 'Lichtval' ? '' : settings.site_title;
+} catch (err) {
+  error = (err as Error).message;
+}
+---
+
+<Bare title={t('welcome.title')}>
+  <h1>{t('welcome.title')}</h1>
+  <p class="intro">{t('welcome.intro')}</p>
+  {error ? (
+    <p class="error" role="alert">{error}</p>
+  ) : (
+    <form id="welcome" data-demo={String(demo)}>
+      <label class="field">
+        <span class="field-label">{t('welcome.name')}</span>
+        <span class="field-description">{t('welcome.name_hint')}</span>
+        <input name="site_title" type="text" required maxlength="200" value={title} autocomplete="name" />
+      </label>
+      <label class="field">
+        <span class="field-label">{t('settings.language')}</span>
+        <span class="field-description">{t('settings.language_hint')}</span>
+        <select name="language">
+          <option value="en" selected={site.language === 'en'}>English</option>
+          <option value="nl" selected={site.language === 'nl'}>Nederlands</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">{t('settings.site_url')}</span>
+        <span class="field-description">
+          {site.detectedUrl ? t('settings.site_url_detected', { url: site.detectedUrl }) : t('settings.site_url_hint')}
+        </span>
+        <input name="site_url" type="url" maxlength="200" placeholder={site.detectedUrl || 'https://www.example.com'} />
+      </label>
+      {demo && (
+        <label class="field check">
+          <input name="remove_demo" type="checkbox" checked />
+          <span>
+            <span class="field-label">{t('welcome.remove_demo')}</span>
+            <span class="field-description">{t('welcome.remove_demo_hint')}</span>
+          </span>
+        </label>
+      )}
+      <button class="button" type="submit">{t('welcome.start')}</button>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+  )}
+
+  <script>
+    import { go, postJson } from '../scripts/api.ts';
+    import { t } from '../lib/i18n.ts';
+
+    const form = document.getElementById('welcome') as HTMLFormElement | null;
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const error = document.getElementById('error')!;
+      const button = form.querySelector('button')!;
+      const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? '';
+      error.hidden = true;
+      button.disabled = true;
+      button.textContent = t('common.saving');
+      try {
+        await postJson('/api/welcome', {
+          site_title: value('site_title'),
+          language: value('language'),
+          site_url: value('site_url'),
+          remove_demo: (form.elements.namedItem('remove_demo') as HTMLInputElement | null)?.checked === true,
+        });
+        go('/series?welcome=1');
+      } catch (err) {
+        error.textContent = (err as Error).message;
+        error.hidden = false;
+        button.disabled = false;
+        button.textContent = t('welcome.start');
+      }
+    });
+  </script>
+</Bare>

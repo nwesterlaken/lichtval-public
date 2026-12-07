@@ -1,0 +1,35 @@
+---
+// A choice shown as cards with an example picture of the real theme
+// (public/previews, made by scripts/make-previews.mjs).
+import { u } from '../lib/base.ts';
+import { choices, type ChoiceField } from '../lib/config.ts';
+import { t, type TextKey } from '../lib/i18n.ts';
+
+interface Props {
+  name: ChoiceField;
+  label: string;
+  /** Adds a "Default" card (for a series' own layout). */
+  withDefault?: boolean;
+}
+const { name, label, withDefault = false } = Astro.props;
+const prefix = { home_layout: 'home', series_layout: 'series', theme: 'theme', typography: 'type' }[name];
+const options = [
+  ...(withDefault ? [{ value: 'default', title: t('choice.default'), text: t('choice.default_text'), img: null }] : []),
+  ...choices[name].map((value) => ({
+    value,
+    title: t(`choice.${name}.${value}` as TextKey),
+    text: t(`choice.${name}.${value}_text` as TextKey),
+    img: u(`/previews/${prefix}-${value}.webp`),
+  })),
+];
+---
+
+<div class="choices" role="radiogroup" aria-label={label} data-choices={name}>
+  {options.map((o) => (
+    <button type="button" class="choice-card" role="radio" aria-checked="false" data-value={o.value}>
+      {o.img ? <img alt="" src={o.img} loading="lazy" /> : <span class="choice-none" />}
+      <strong>{o.title}</strong>
+      <span class="choice-text">{o.text}</span>
+    </button>
+  ))}
+</div>

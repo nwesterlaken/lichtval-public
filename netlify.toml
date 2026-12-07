@@ -1,0 +1,11 @@
+# Netlify: the site, and the admin at /admin, in one place. See docs/setup.md.
+# Set ADMIN_ONLY=true in Netlify's environment variables to host only the admin
+# here (the site elsewhere, such as GitHub Pages).
+
+[build]
+  command = "node scripts/netlify-build.mjs"
+  publish = "_site"
+  ignore = "node scripts/netlify-ignore.mjs"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -1,0 +1,179 @@
+---
+import Shell from '../components/Shell.astro';
+import Choices from '../components/Choices.astro';
+import { t } from '../lib/i18n.ts';
+---
+
+<Shell title={t('settings.title')} active="settings">
+  <Fragment slot="actions">
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+    <button id="save" class="button" type="submit" form="settings" disabled>{t('common.save')}</button>
+  </Fragment>
+
+  <p id="loading" class="hint">{t('common.loading')}</p>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <form id="settings" hidden novalidate>
+    <label class="field">
+      <span class="field-label">{t('settings.site_title')}</span>
+      <span class="field-description">{t('settings.site_title_hint')}</span>
+      <input name="site_title" type="text" maxlength="200" />
+    </label>
+    <label class="field">
+      <span class="field-label">{t('settings.site_description')}</span>
+      <span class="field-description">{t('settings.site_description_hint')}</span>
+      <textarea name="site_description" rows="2" maxlength="500"></textarea>
+    </label>
+    <label class="field">
+      <span class="field-label">{t('settings.footer_text')}</span>
+      <input name="footer_text" type="text" maxlength="200" />
+    </label>
+    <label class="field">
+      <span class="field-label">{t('settings.language')}</span>
+      <span class="field-description">{t('settings.language_hint')}</span>
+      <select name="language">
+        <option value="en">English</option>
+        <option value="nl">Nederlands</option>
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">{t('settings.site_url')}</span>
+      <span class="field-description" id="site-url-hint">{t('settings.site_url_hint')}</span>
+      <input name="site_url" type="url" maxlength="200" placeholder="https://www.example.com" />
+    </label>
+
+    <h2 class="section-title">{t('settings.home_layout')}</h2>
+    <div class="field">
+      <span class="field-description">{t('settings.home_layout_hint')}</span>
+      <Choices name="home_layout" label={t('settings.home_layout')} />
+    </div>
+
+    <h2 class="section-title">{t('settings.series_layout')}</h2>
+    <div class="field">
+      <span class="field-description">{t('settings.series_layout_hint')}</span>
+      <Choices name="series_layout" label={t('settings.series_layout')} />
+    </div>
+
+    <h2 class="section-title">{t('settings.theme')}</h2>
+    <div class="field">
+      <Choices name="theme" label={t('settings.theme')} />
+    </div>
+
+    <h2 class="section-title">{t('settings.typography')}</h2>
+    <div class="field">
+      <span class="field-description">{t('settings.typography_hint')}</span>
+      <Choices name="typography" label={t('settings.typography')} />
+    </div>
+
+    <h2 class="section-title">{t('settings.contact')}</h2>
+    <label class="field">
+      <span class="field-label">{t('settings.email')}</span>
+      <span class="field-description">{t('settings.email_hint')}</span>
+      <input name="email" type="email" maxlength="200" />
+    </label>
+    <label class="field">
+      <span class="field-label">{t('settings.instagram')}</span>
+      <span class="field-description">{t('settings.instagram_hint')}</span>
+      <input name="instagram" type="url" maxlength="200" placeholder="https://www.instagram.com/" />
+    </label>
+  </form>
+
+  <script>
+    import { $, api, choiceGroup, postJson, savedMessage } from '../scripts/api.ts';
+    import { t } from '../lib/i18n.ts';
+
+    const form = $<HTMLFormElement>('settings');
+    const saveButton = $<HTMLButtonElement>('save');
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const groups = {
+      home_layout: choiceGroup('home_layout', changed),
+      series_layout: choiceGroup('series_layout', changed),
+      theme: choiceGroup('theme', changed),
+      typography: choiceGroup('typography', changed),
+    };
+    let savedState = '';
+
+    function payload() {
+      return {
+        language: (form.elements.namedItem('language') as HTMLSelectElement).value,
+        site_url: field('site_url').value.trim(),
+        site_title: field('site_title').value.trim(),
+        site_description: field('site_description').value.trim(),
+        footer_text: field('footer_text').value.trim(),
+        home_layout: groups.home_layout.get(),
+        series_layout: groups.series_layout.get(),
+        theme: groups.theme.get(),
+        typography: groups.typography.get(),
+        social: { email: field('email').value.trim(), instagram: field('instagram').value.trim() },
+      };
+    }
+    const isDirty = () => JSON.stringify(payload()) !== savedState;
+
+    function changed() {
+      saveButton.disabled = !isDirty();
+      if (isDirty()) setStatus('');
+    }
+    function setStatus(message: string, ok = false) {
+      $('status').textContent = message;
+      $('status').classList.toggle('is-ok', ok);
+    }
+    function showError(message: string) {
+      $('error').textContent = message;
+      $('error').hidden = !message;
+    }
+
+    function load(s: ReturnType<typeof payload> & { detected_url?: string }) {
+      (form.elements.namedItem('language') as HTMLSelectElement).value = s.language;
+      field('site_url').value = s.site_url;
+      if (s.detected_url) {
+        field('site_url').placeholder = s.detected_url;
+        $('site-url-hint').textContent = t('settings.site_url_detected', { url: s.detected_url });
+      }
+      field('site_title').value = s.site_title;
+      field('site_description').value = s.site_description;
+      field('footer_text').value = s.footer_text;
+      field('email').value = s.social.email;
+      field('instagram').value = s.social.instagram;
+      for (const [name, group] of Object.entries(groups)) group.set(s[name as keyof typeof groups]);
+      savedState = JSON.stringify(payload());
+      changed();
+    }
+
+    form.addEventListener('input', changed);
+    form.addEventListener('change', changed);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError('');
+      saveButton.disabled = true;
+      saveButton.textContent = t('common.saving');
+      try {
+        const before = JSON.parse(savedState).language;
+        await postJson('/api/settings', payload());
+        savedState = JSON.stringify(payload());
+        // The admin speaks the site's language: show it in the new one.
+        if (payload().language !== before) location.reload();
+        setStatus(savedMessage(), true);
+      } catch (err) {
+        showError((err as Error).message);
+      } finally {
+        saveButton.textContent = t('common.save');
+        saveButton.disabled = !isDirty();
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty()) e.preventDefault();
+    });
+
+    (async () => {
+      try {
+        load(await api('/api/settings'));
+        form.hidden = false;
+      } catch (err) {
+        showError((err as Error).message);
+      } finally {
+        $('loading').hidden = true;
+      }
+    })();
+  </script>
+</Shell>

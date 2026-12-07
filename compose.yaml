@@ -1,0 +1,61 @@
+# Lichtval on your own server: the site and the admin on one address
+# (the admin at /admin), rebuilt by its own builder after every save.
+#
+#   cp .env.example .env    # fill in the token, repository and password
+#   docker compose up -d    # the site on http://localhost:8080
+#
+# On Coolify: a resource from this repository with the build pack
+# "Docker Compose"; give the web service your domain and fill in the
+# variables in Coolify. See docs/setup.md.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    ports:
+      - "${PORT:-8080}:80"
+    volumes:
+      - site:/data:ro
+    depends_on:
+      - builder
+      - admin
+    restart: unless-stopped
+
+  builder:
+    build:
+      context: .
+      dockerfile: deploy/builder.Dockerfile
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN, see docs/setup.md}
+      GITHUB_REPO: ${GITHUB_REPO:?Set GITHUB_REPO to owner/name}
+      GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
+      SITE_URL: ${SITE_URL:-}
+      POLL_MINUTES: ${POLL_MINUTES:-5}
+      BUILD_SECRET: ${BUILD_SECRET:-}
+    volumes:
+      - site:/data
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+      args:
+        ADMIN_BASE: /admin
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      GITHUB_REPO: ${GITHUB_REPO}
+      GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
+      SITE_URL: ${SITE_URL:-}
+      BUILDER_URL: http://builder:8090
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      EDITORS: ${EDITORS:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      BUILD_SECRET: ${BUILD_SECRET:-}
+    restart: unless-stopped
+
+volumes:
+  site:

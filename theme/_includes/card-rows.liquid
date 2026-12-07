@@ -1,0 +1,19 @@
+{%- comment -%}
+  Uncropped covers in justified rows: every card in a row gets the same
+  height, widths follow each cover's aspect ratio (--ar).
+  Params: items, sizes, eager (number of covers to load eagerly), show_year
+{%- endcomment -%}
+<div class="card-rows">
+  {%- for item in items %}
+    {%- if forloop.index <= eager %}{% assign loading = "eager" %}{% else %}{% assign loading = "lazy" %}{% endif %}
+    <a href="{{ item.url }}" class="card" style="--ar: {% aspect item.data.coverImage %}">
+      {% image item.data.coverImage, item.data.title, sizes, loading %}
+      <span class="card-info">
+        <span class="card-title">{{ item.data.title }}</span>
+        {%- if show_year %}
+          <span class="card-year">{{ item.data.year }}</span>
+        {%- endif %}
+      </span>
+    </a>
+  {%- endfor %}
+</div>

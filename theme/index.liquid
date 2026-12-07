@@ -1,0 +1,44 @@
+---
+layout: base.liquid
+permalink: /
+---
+
+{% assign layout = settings.home_layout | default: "archive" %}
+{% assign all_series = collections.series %}
+{% assign row_sizes = "(min-width: 1100px) 480px, (min-width: 640px) 50vw, 100vw" %}
+
+{% if layout == "archive" %}
+  <div class="home-archive">
+    {% for group in collections.seriesByYear %}
+      <section class="year-group">
+        <h2 class="year-heading">{{ group.year }}</h2>
+        {% if forloop.first %}{% assign eager = 6 %}{% else %}{% assign eager = 0 %}{% endif %}
+        {% render "card-rows.liquid", items: group.items, sizes: row_sizes, eager: eager, show_year: false %}
+      </section>
+    {% endfor %}
+  </div>
+
+{% elsif layout == "rows" %}
+  <div class="home-rows">
+    {% render "card-rows.liquid", items: all_series, sizes: row_sizes, eager: 6, show_year: true %}
+  </div>
+
+{% else %}
+  {% if layout == "list" %}
+    {% assign sizes = "(min-width: 924px) 860px, 100vw" %}
+  {% else %}
+    {% assign sizes = "(min-width: 1100px) 340px, (min-width: 900px) 33vw, (min-width: 540px) 50vw, 100vw" %}
+  {% endif %}
+  <div class="home-{{ layout }}">
+    {% for item in all_series %}
+      <a href="{{ item.url }}" class="card">
+        {% if forloop.index <= 6 %}{% assign loading = "eager" %}{% else %}{% assign loading = "lazy" %}{% endif %}
+        {% image item.data.coverImage, item.data.title, sizes, loading %}
+        <span class="card-info">
+          <span class="card-title">{{ item.data.title }}</span>
+          <span class="card-year">{{ item.data.year }}</span>
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}

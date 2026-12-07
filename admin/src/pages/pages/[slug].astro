@@ -1,0 +1,254 @@
+---
+import { u } from '../../lib/base.ts';
+// A text page: title, place in the menu, and the text in Markdown with a preview.
+import Shell from '../../components/Shell.astro';
+import { t } from '../../lib/i18n.ts';
+import { isSlug } from '../../lib/slug.ts';
+
+const param = Astro.params.slug || '';
+const isNew = param === 'new';
+if (!isNew && !isSlug(param)) return Astro.redirect(u('/pages'));
+---
+
+<Shell title={isNew ? t('pages.new_title') : param} active="pages">
+  <Fragment slot="actions">
+    <span id="status" class="status" role="status" aria-live="polite"></span>
+    {!isNew && <a id="view" class="button button--quiet" target="_blank" rel="noopener">{t('editor.view')}</a>}
+    <button id="save" class="button" type="submit" form="page" disabled>{t('common.save')}</button>
+  </Fragment>
+
+  <p id="loading" class="hint" hidden={isNew}>{t('common.loading')}</p>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <form id="page" data-slug={isNew ? '' : param} hidden={!isNew} novalidate>
+    <label class="field">
+      <span class="field-label">{t('pages.page_title')}</span>
+      <input name="title" type="text" maxlength="200" required />
+      <span id="address" class="hint address"></span>
+    </label>
+    <label class="field field--short">
+      <span class="field-label">{t('pages.nav_order')}</span>
+      <span class="field-description">{t('pages.nav_order_hint')}</span>
+      <input name="nav_order" type="text" inputmode="numeric" maxlength="3" />
+    </label>
+    <div class="field">
+      <span class="field-label" id="body-label">{t('pages.body')}</span>
+      <span class="field-description">{t('pages.body_hint')}</span>
+      <div class="md">
+        <div class="md-bar" role="toolbar" aria-label={t('pages.body')}>
+          <div class="md-tabs" role="tablist">
+            <button type="button" role="tab" data-tab="write" aria-selected="true">{t('pages.write')}</button>
+            <button type="button" role="tab" data-tab="preview" aria-selected="false">{t('pages.preview')}</button>
+          </div>
+          <div class="md-tools">
+            <button type="button" data-md="bold" title={t('pages.bold')}><b>B</b></button>
+            <button type="button" data-md="italic" title={t('pages.italic')}><i>I</i></button>
+            <button type="button" data-md="heading" title={t('pages.heading')}>H</button>
+            <button type="button" data-md="link" title={t('pages.link')}>🔗</button>
+            <button type="button" data-md="list" title={t('pages.list')}>•</button>
+          </div>
+        </div>
+        <textarea name="body" rows="18" aria-labelledby="body-label"></textarea>
+        <div id="preview" class="md-preview" hidden></div>
+      </div>
+    </div>
+
+    {!isNew && (
+      <div class="danger">
+        <div>
+          <span class="field-label">{t('pages.delete')}</span>
+          <span class="field-description">{t('pages.delete_hint')}</span>
+        </div>
+        <button id="delete" type="button" class="button button--danger">{t('pages.delete')}</button>
+      </div>
+    )}
+  </form>
+
+  <style is:global>
+    .address { display: block; margin-top: 6px; word-break: break-all; }
+    .md { border: 1px solid var(--field-border); border-radius: 6px; background: var(--panel); overflow: hidden; }
+    .md-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--bg); flex-wrap: wrap; }
+    .md-tabs, .md-tools { display: flex; gap: 2px; }
+    .md-bar button { font: inherit; min-width: 32px; height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
+    .md-bar button:hover { background: var(--selected); }
+    .md-tabs button[aria-selected="true"] { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line); }
+    .md textarea { border: 0; border-radius: 0; min-height: 360px; padding: 12px 14px; line-height: 1.6; }
+    .md textarea:focus { outline: none; }
+    .md:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .md-preview { min-height: 360px; padding: 4px 20px 16px; font-size: 15px; line-height: 1.65; max-width: 44rem; }
+    .md-preview h1, .md-preview h2, .md-preview h3 { line-height: 1.25; margin: 1.2em 0 0.4em; }
+    .md-preview a { color: var(--accent); }
+    .md-preview img { max-width: 100%; }
+    .danger {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      margin-top: 48px; padding: 16px; border: 1px solid #fecdca; border-radius: 8px; background: var(--panel);
+    }
+    .danger .field-description { margin: 0; }
+  </style>
+
+  <script>
+    import MarkdownIt from 'markdown-it';
+    import { $, api, go, postJson, savedMessage, siteUrl } from '../../scripts/api.ts';
+    import { t } from '../../lib/i18n.ts';
+    import { slugify } from '../../lib/slug.ts';
+
+    // The same Markdown library as the site. Raw HTML is not shown in the preview.
+    const md = new MarkdownIt({ html: false, linkify: false });
+    const form = $<HTMLFormElement>('page');
+    const saveButton = $<HTMLButtonElement>('save');
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const body = field('body') as unknown as HTMLTextAreaElement;
+    let slug: string | null = form.dataset.slug || null;
+    let savedState = '';
+
+    function showError(message: string) {
+      $('error').textContent = message;
+      $('error').hidden = !message;
+    }
+    function setStatus(message: string, ok = false) {
+      $('status').textContent = message;
+      $('status').classList.toggle('is-ok', ok);
+    }
+
+    function payload() {
+      const order = field('nav_order').value.trim();
+      return {
+        slug,
+        title: field('title').value.trim(),
+        nav_order: order === '' ? null : Number(order),
+        body: body.value,
+      };
+    }
+    const isDirty = () => JSON.stringify(payload()) !== savedState;
+
+    function changed() {
+      saveButton.disabled = !isDirty();
+      if (isDirty()) setStatus('');
+      const next = slug ?? (slugify(field('title').value) || '…');
+      $('address').textContent = slug
+        ? t('editor.address_fixed', { url: `${siteUrl()}/${next}/` })
+        : `${siteUrl()}/${next}/`;
+    }
+
+    function load(data: { slug: string; title: string; nav_order: number | null; body: string }) {
+      slug = data.slug;
+      field('title').value = data.title;
+      field('nav_order').value = data.nav_order === null ? '' : String(data.nav_order);
+      body.value = data.body;
+      $('page-title').textContent = data.title;
+      document.title = `${data.title} · Lichtval`;
+      const view = document.getElementById('view') as HTMLAnchorElement | null;
+      if (view) view.href = `${siteUrl()}/${data.slug}/`;
+      savedState = JSON.stringify(payload());
+      changed();
+    }
+
+    // --- Toolbar: wraps the selection, or inserts an example ---
+
+    function surround(before: string, after: string, placeholder: string) {
+      const { selectionStart: a, selectionEnd: b, value } = body;
+      const text = value.slice(a, b) || placeholder;
+      body.setRangeText(before + text + after, a, b, 'end');
+      body.setSelectionRange(a + before.length, a + before.length + text.length);
+    }
+
+    function prefixLines(prefix: string) {
+      const { selectionStart: a, selectionEnd: b, value } = body;
+      const start = value.lastIndexOf('\n', a - 1) + 1;
+      const lines = value.slice(start, b).split('\n').map((line) => (line.startsWith(prefix) ? line : prefix + line));
+      body.setRangeText(lines.join('\n'), start, b, 'end');
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-md]').forEach((button) =>
+      button.addEventListener('click', () => {
+        showTab('write');
+        body.focus();
+        const kind = button.dataset.md;
+        if (kind === 'bold') surround('**', '**', t('pages.bold'));
+        if (kind === 'italic') surround('*', '*', t('pages.italic'));
+        if (kind === 'heading') prefixLines('## ');
+        if (kind === 'list') prefixLines('- ');
+        if (kind === 'link') {
+          const url = prompt(t('pages.link_prompt'), 'https://');
+          if (url && url !== 'https://') surround('[', `](${url})`, t('pages.link'));
+        }
+        changed();
+      })
+    );
+
+    function showTab(tab: string) {
+      document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+      const preview = tab === 'preview';
+      if (preview) $('preview').innerHTML = md.render(body.value);
+      $('preview').hidden = !preview;
+      body.hidden = preview;
+    }
+    document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab!)));
+
+    // --- Saving ---
+
+    form.addEventListener('input', changed);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = payload();
+      if (!slugify(data.title)) return showError(t('editor.need_title'));
+      if (data.nav_order !== null && !(Number.isInteger(data.nav_order) && data.nav_order >= 0)) {
+        return showError(t('pages.nav_order_hint'));
+      }
+      showError('');
+      saveButton.disabled = true;
+      saveButton.textContent = t('common.saving');
+      try {
+        const result = await postJson('/api/pages/save', data);
+        if (result.created) {
+          savedState = JSON.stringify(payload());
+          go(`/pages/${result.slug}?saved=1`);
+          return;
+        }
+        load(await api(`/api/pages/${result.slug}`));
+        setStatus(savedMessage(), true);
+      } catch (err) {
+        showError((err as Error).message);
+      } finally {
+        saveButton.textContent = t('common.save');
+        saveButton.disabled = !isDirty();
+      }
+    });
+
+    document.getElementById('delete')?.addEventListener('click', async () => {
+      if (!slug || !confirm(t('pages.delete_confirm', { title: field('title').value }))) return;
+      try {
+        await postJson('/api/pages/delete', { slug });
+        savedState = JSON.stringify(payload());
+        go('/pages');
+      } catch (err) {
+        showError((err as Error).message);
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty()) e.preventDefault();
+    });
+
+    (async () => {
+      try {
+        if (!slug) {
+          savedState = JSON.stringify(payload());
+          changed();
+          field('title').focus();
+          return;
+        }
+        load(await api(`/api/pages/${slug}`));
+        form.hidden = false;
+        if (new URLSearchParams(location.search).has('saved')) {
+          setStatus(savedMessage(), true);
+          history.replaceState(null, '', location.pathname);
+        }
+      } catch (err) {
+        showError((err as Error).message);
+      } finally {
+        $('loading').hidden = true;
+      }
+    })();
+  </script>
+</Shell>

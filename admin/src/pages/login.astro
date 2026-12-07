@@ -1,0 +1,115 @@
+---
+import Bare from '../components/Bare.astro';
+import { authConfig, missingConfig, readSession, safeNext } from '../lib/auth.ts';
+import { u } from '../lib/base.ts';
+import { build } from '../lib/build-info.ts';
+import { t } from '../lib/i18n.ts';
+import { isLocal } from '../lib/server.ts';
+
+const next = safeNext(Astro.url.searchParams.get('next'));
+if (isLocal || readSession(Astro.request)) return Astro.redirect(u(next));
+const missing = missingConfig();
+const { mail, password } = authConfig();
+
+function help(name: string) {
+  if (name === 'GITHUB_TOKEN') return t('login.help_token');
+  if (name === 'GITHUB_REPO') return t('login.help_repo');
+  if (name.startsWith('ADMIN_PASSWORD')) return t('login.help_password');
+  return t('login.help_mail');
+}
+---
+
+<Bare title={t('login.title')}>
+  {missing.length > 0 ? (
+    <>
+      <h1>{t('login.missing_title')}</h1>
+      <p class="intro">{t('login.missing_text')}</p>
+      <ul class="setup-list">
+        {missing.map((name) => (
+          <li>
+            <code>{name.split(' ')[0]}</code>
+            <span>{help(name)}</span>
+            {name === 'GITHUB_TOKEN' && (
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">{t('login.help_token_link')} ↗</a>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p class="hint">{t(build.platform === 'netlify' ? 'login.where_netlify' : 'login.where_server')}</p>
+      <p class="hint"><a href="https://github.com/nwesterlaken/lichtval/blob/main/docs/setup.md" target="_blank" rel="noopener">{t('login.guide')} ↗</a></p>
+    </>
+  ) : (
+    <>
+      <h1>{t('login.title')}</h1>
+      <p class="intro">{t('login.intro')}</p>
+      {mail && (
+        <form id="email-form" data-next={next}>
+          <label class="field">
+            <span class="field-label">{t('login.email')}</span>
+            <input name="email" type="email" autocomplete="email" required maxlength="200" />
+          </label>
+          <button class="button" type="submit">{t('login.email_button')}</button>
+          <p id="email-sent" class="notice" role="status" hidden>{t('login.email_sent')}</p>
+        </form>
+      )}
+      {mail && password && <p class="divider">{t('login.or')}</p>}
+      {password && (
+        <form id="password-form" data-next={next}>
+          <label class="field">
+            <span class="field-label">{t('login.password')}</span>
+            <input name="password" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="button" type="submit">{t('login.password_button')}</button>
+        </form>
+      )}
+      <p id="error" class="error" role="alert" hidden></p>
+    </>
+  )}
+
+  <script>
+    import { u } from '../lib/base.ts';
+    import { t } from '../lib/i18n.ts';
+
+    const error = document.getElementById('error')!;
+    function showError(message: string) {
+      error.textContent = message;
+      error.hidden = !message;
+    }
+
+    async function post(path: string, body: unknown) {
+      const res = await fetch(u(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t('common.error', { status: res.status }));
+      return data;
+    }
+
+    function wire(id: string, run: (form: HTMLFormElement) => Promise<void>) {
+      const form = document.getElementById(id) as HTMLFormElement | null;
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        const button = form.querySelector('button')!;
+        button.disabled = true;
+        try {
+          await run(form);
+        } catch (err) {
+          showError((err as Error).message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+
+    wire('email-form', async (form) => {
+      const email = (form.elements.namedItem('email') as HTMLInputElement).value;
+      await post('/api/auth/link', { email, next: form.dataset.next });
+      document.getElementById('email-sent')!.hidden = false;
+    });
+
+    wire('password-form', async (form) => {
+      const password = (form.elements.namedItem('password') as HTMLInputElement).value;
+      const { next } = await post('/api/auth/password', { password, next: form.dataset.next });
+      location.href = u(next);
+    });
+  </script>
+</Bare>

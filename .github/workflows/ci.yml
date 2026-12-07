@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check
+      - name: The self-hosted builder
+        run: npm test
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  # The build Netlify runs: site and admin together, the admin as a function at /admin.
+  netlify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/netlify-build.mjs
+        env:
+          URL: https://example.netlify.app
+          REPOSITORY_URL: https://github.com/${{ github.repository }}
+          BRANCH: main
+      - name: The function answers only below /admin
+        run: |
+          grep -q "path: \['/admin', '/admin/\*'\]" .netlify/v1/functions/ssr/ssr.mjs
+      - name: No server files among the public files
+        run: test ! -e _site/admin/server && test -f _site/admin/favicon.svg
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the site image
+        run: docker build -t lichtval-site .
+      # The self-hosted route: web, builder and admin, building this repository.
+      - name: Start everything with docker compose
+        run: docker compose up -d --build --wait --wait-timeout 300
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          ADMIN_PASSWORD: a-password-for-ci-only
+      - name: The builder puts the site online
+        run: |
+          for i in $(seq 60); do
+            if curl -fsS http://localhost:8080/ | grep -q '<title>Lichtval'; then exit 0; fi
+            sleep 5
+          done
+          echo "The site did not come online"; exit 1
+      - name: The admin answers at /admin
+        run: |
+          curl -fsS http://localhost:8080/admin/api/health
+          curl -fsS -o /dev/null http://localhost:8080/admin/login
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/admin/api/build)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nothing-here)" = 404
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color
+        env:
+          GITHUB_TOKEN: unused
+          GITHUB_REPO: unused/unused
+
+  # Dependabot minor and patch updates are merged once everything passes.
+  # Major updates stay open for a human to review.
+  automerge:
+    needs: [site, admin, netlify, docker]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v3
+      - name: Merge minor and patch updates
+        if: steps.meta.outputs.update-type == 'version-update:semver-minor' || steps.meta.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge "$PR_URL" --merge --match-head-commit "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
