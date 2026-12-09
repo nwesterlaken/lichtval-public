@@ -54,18 +54,32 @@ Steps:
 3. **Start it**, on Coolify or on any machine with Docker (below).
 4. Open `https://<your-domain>/admin` and log in. The [first login](#6-the-first-login) asks your name and language.
 
-**On Coolify**: **New resource →** your repository (through Coolify's GitHub App, or as a public repository) **→
-build pack Docker Compose**, compose file `/compose.yaml`. Under **Environment variables**, fill in:
+**On Coolify**:
 
-| Key | Value |
-|---|---|
-| `GITHUB_TOKEN` | The token from step 2 (mark it secret) |
-| `GITHUB_REPO` | Your repository as `owner/name`, e.g. `ries/portfolio` |
-| `ADMIN_PASSWORD` | A password for the admin, at least 12 characters (mark it secret) |
-| `SITE_URL` | The site's address, e.g. `https://www.example.com` |
+1. **New resource →** your repository (through Coolify's GitHub App, or as a public repository) **→ build pack
+   Docker Compose**, compose file `/compose.yaml`.
+2. **Environment Variables**: Coolify lists the ones from `compose.yaml`. Fill in at least these four. With
+   **Developer view** you can paste them as lines, like a `.env` file. They are needed when Lichtval runs, not
+   while it is built, so leave **Available at Buildtime** off. Each setting should appear only once: remove an
+   empty duplicate, or it may overwrite yours. The README explains every setting
+   ([the settings for your own server](../README.md#the-settings-for-your-own-server)).
 
-Give the **web** service your domain (port 80) and deploy. Turn off Coolify's automatic deploy on every push: the
-builder already takes care of saves, and redeploying only matters when Lichtval itself is updated.
+   | Key | Value |
+   |---|---|
+   | `GITHUB_TOKEN` | The token from step 2 (mark it secret) |
+   | `GITHUB_REPO` | Your repository as `owner/name`, e.g. `ries/portfolio` |
+   | `ADMIN_PASSWORD` | A password for the admin, at least 12 characters (mark it secret) |
+   | `SITE_URL` | The site's address, e.g. `https://www.example.com` |
+
+3. **Domains**: give only the **web** service your domain, e.g. `https://www.example.com` (it listens on port 80).
+   The admin and the builder need no domain: the admin is at `/admin` on the same address.
+4. Under **Advanced**, turn off **Auto Deploy**: the builder already takes care of every save, and a new deploy
+   only matters when Lichtval itself is updated.
+5. **Deploy**. The first build of the site takes a minute or two; until then the site says it is being built.
+
+On Coolify no port on the server is taken: Coolify's proxy brings your domain to the web service. (Copies of
+Lichtval from before 7 December 2026 opened port 8080 there too; [update](#updating-lichtval) if a deploy says
+"port is already allocated".)
 
 **On any machine with Docker**:
 
@@ -217,14 +231,27 @@ The site's name, language and address are not here: they are settings in the adm
 Your photos and texts live in `content/`; everything else is Lichtval. Read the [changelog](../CHANGELOG.md) first:
 it says when something needs your attention.
 
-- **A fork**: on GitHub, **Sync fork** on your repository's page.
-- **A copy from the template**: GitHub does not link it to Lichtval, so updates are merged by hand. In a terminal:
-  `git remote add lichtval https://github.com/nwesterlaken/lichtval.git`, then `git fetch lichtval` and
-  `git checkout lichtval/main -- .github admin deploy scripts theme .env.example compose.yaml Dockerfile netlify.toml package.json package-lock.json`.
-  Look at the changes, commit and push. `content/` stays as it is.
+A copy made with **Use this template** is not linked to Lichtval: GitHub copies the files once, and that is it.
+So Lichtval brings its own update button:
 
-After that, Netlify and GitHub Pages update by themselves. On your own server: `git pull` and
-`docker compose up -d --build` in the folder with `compose.yaml`, or **Redeploy** on Coolify.
+1. In your repository: **Actions → Update Lichtval → Run workflow**. (The first time, GitHub may ask you to
+   allow workflows in this repository.)
+2. It takes everything from the newest Lichtval except `content/`, and makes one commit "Update Lichtval to
+   0.x.y" on your branch. When nothing changed, it says so and does nothing.
+3. Then:
+   - **Coolify**: **Redeploy**, so the admin, the builder and the web server get the new version.
+   - **Your own server without Coolify**: `git pull` and `docker compose up -d --build`.
+   - **Netlify and GitHub Pages** update by themselves.
+
+The workflow cannot change workflows (GitHub does not allow that), so changes in `.github/` are shown as a warning,
+to copy by hand if you want them.
+
+**A copy from before this button existed** (before 7 December 2026) does not have it yet. Add it once: in your
+repository **Add file → Create new file**, name it `.github/workflows/update-lichtval.yml`, paste the contents of
+[that file in Lichtval](https://github.com/nwesterlaken/lichtval/blob/main/.github/workflows/update-lichtval.yml),
+and **Commit changes**. Then run it as above.
+
+**A fork** can also use **Sync fork** on the repository's page.
 
 ## Try it on your computer
 
@@ -259,6 +286,7 @@ or token. Changes appear in the running site within seconds. Commit and push the
 | A save does not show on the site | Your own server: the admin's menu says whether the site is being updated, and why a build failed. GitHub Pages and Netlify take one or two minutes; their build log is under **Actions** on GitHub or **Deploys** on Netlify. A build stops when it finds a broken link or a missing photo; the previous version stays online. |
 | "The site is being built" (own server) | The first build after starting takes a minute or two, longer with many photos. If it stays, look at `docker compose logs builder`. |
 | "The builder does not answer" in the admin | Saving still works, but the site is not rebuilt. Check `docker compose ps`, and start it again with `docker compose up -d`. |
+| "port is already allocated" when deploying on Coolify | Your copy is from before 7 December 2026: [update it](#updating-lichtval) and redeploy. |
 | "Request from another website refused" when logging in | A reverse proxy in front of Lichtval changes the address. In nginx, add `proxy_set_header Host $host;`. |
 | Netlify stopped building | The month's credits are used up. Wait for the next month, take a bigger plan, or move the site to GitHub Pages ([route 3](#3-site-on-github-pages-admin-on-netlify)). |
 | Photos from the camera do not upload | Very old browsers cannot read HEIC. Export as JPEG and try again. |

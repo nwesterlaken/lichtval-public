@@ -1,0 +1,8 @@
+# Read by `docker compose up` next to compose.yaml: opens the site on this
+# machine, by default on http://localhost:8080 (PORT in .env changes it).
+# Coolify starts only compose.yaml and reaches the site through its own
+# proxy, so no port on the server is taken there.
+services:
+  web:
+    ports:
+      - "${PORT:-8080}:80"

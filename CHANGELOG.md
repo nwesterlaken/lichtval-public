@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Coolify: the compose file no longer stops the build when `GITHUB_TOKEN` or `GITHUB_REPO` are only set for
+  runtime. The setup guide has the Coolify steps one by one.
+- Coolify: the compose file no longer opens port 8080 on the server, which failed when that port was taken.
+  Coolify's proxy reaches the site by itself; `docker compose up` without Coolify still opens the port, through
+  `compose.override.yaml`.
+- **Update Lichtval** (under Actions): one click brings a copy made from the template up to date, without
+  touching `content/`.
+- The README explains every setting for your own server and Coolify, how to make the token, and what to leave
+  empty. `.env.example` lists them all, with their defaults.
+
 ## 0.4.0 (2026-12-05)
 
 Your own server first: one `docker compose up`, independent of any other service.

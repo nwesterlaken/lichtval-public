@@ -4,17 +4,26 @@
 #   cp .env.example .env    # fill in the token, repository and password
 #   docker compose up -d    # the site on http://localhost:8080
 #
+# `docker compose up` also reads compose.override.yaml, which opens the port
+# on this machine. Coolify uses only this file, and its own proxy instead.
+#
 # On Coolify: a resource from this repository with the build pack
 # "Docker Compose"; give the web service your domain and fill in the
 # variables in Coolify. See docs/setup.md.
+#
+# Missing settings do not stop the build: the admin's login page and the
+# builder's log say what is missing, and the variables are only needed when
+# the containers run.
 
 services:
   web:
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
-    ports:
-      - "${PORT:-8080}:80"
+    # Coolify routes your domain to port 80 here. Without Coolify,
+    # compose.override.yaml also opens it on the machine (PORT, default 8080).
+    expose:
+      - "80"
     volumes:
       - site:/data:ro
     depends_on:
@@ -27,8 +36,8 @@ services:
       context: .
       dockerfile: deploy/builder.Dockerfile
     environment:
-      GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN, see docs/setup.md}
-      GITHUB_REPO: ${GITHUB_REPO:?Set GITHUB_REPO to owner/name}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-}
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
       SITE_URL: ${SITE_URL:-}
       POLL_MINUTES: ${POLL_MINUTES:-5}
@@ -44,8 +53,8 @@ services:
       args:
         ADMIN_BASE: /admin
     environment:
-      GITHUB_TOKEN: ${GITHUB_TOKEN}
-      GITHUB_REPO: ${GITHUB_REPO}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-}
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
       SITE_URL: ${SITE_URL:-}
       BUILDER_URL: http://builder:8090

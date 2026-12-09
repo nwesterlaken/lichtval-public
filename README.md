@@ -92,11 +92,69 @@ builder rebuilds the site, and the admin shows when it is online (or why not, wh
 No GitHub Actions, no Netlify, no webhooks.
 
 ```sh
-cp .env.example .env      # a GitHub token, your repository, a password
+cp .env.example .env      # fill in the settings below
 docker compose up -d      # the site on :8080, the admin at /admin
 ```
 
-On Coolify, choose the build pack **Docker Compose** and fill in the same settings.
+On Coolify, choose the build pack **Docker Compose** and fill in the same settings under **Environment
+Variables** (see [the settings](#the-settings-for-your-own-server) below).
+
+### The settings for your own server
+
+You fill these in once: in the `.env` file next to `compose.yaml`, or on Coolify under **Environment Variables**.
+Coolify lists them all by itself. Leave a setting **empty** to use its default; only the first four need a value.
+
+| Setting | Needed | What to fill in | Example |
+|---|---|---|---|
+| `GITHUB_TOKEN` | yes | A GitHub token for your site repository: see [making the token](#making-the-token). Mark it secret on Coolify. | `github_pat_11AB…` |
+| `GITHUB_REPO` | yes | Your site repository, as `owner/name`: the part after `github.com/`. | `ries/portfolio` |
+| `ADMIN_PASSWORD` | yes* | The password to log in to the admin, at least 12 characters. Mark it secret on Coolify. | `four random words together` |
+| `SITE_URL` | yes | The site's address, with `https://` and without a `/` at the end. | `https://www.example.com` |
+| `GITHUB_BRANCH` | no | The branch the site is on. Empty: `main`. | `main` |
+| `PORT` | no | Without Coolify: the port on the machine. Empty: `8080`. Coolify does not use it. | `8081` |
+| `POLL_MINUTES` | no | How often the site checks for changes made on GitHub itself. Empty: every 5 minutes. `0`: never. | `5` |
+| `SMTP_URL` | no* | To log in with a link by e-mail instead of a password: the mail server. | `smtps://user:password@smtp.example.com:465` |
+| `MAIL_FROM` | no | The sender of those mails: an address your mail server may send from. Empty: `no-reply@` your domain. | `Portfolio <admin@example.com>` |
+| `EDITORS` | no* | Who may log in by e-mail, separated by commas. | `Ries <ries@example.com>, niels@example.com` |
+| `SESSION_SECRET` | no | A long random text that signs logins. Empty: made from the token (a new token then logs everyone out). Make one with `openssl rand -hex 32`. | `9f2c…` (64 characters) |
+| `BUILD_SECRET` | no | The key between the admin and the builder. Leave it empty: one is made from the token. | |
+
+\* Fill in `ADMIN_PASSWORD`, or `SMTP_URL` and `EDITORS` together, or both. Without any of them nobody can log in;
+the admin's login page then says what is missing.
+
+**Each setting once.** On Coolify, look out for a setting that appears twice, for example a filled-in `SITE_URL`
+at the top and an empty one further down. Remove the empty one: otherwise it may overwrite yours. In
+**Developer view** you see all settings as lines of text, as in a `.env` file, and can paste and edit them in one go.
+
+**On Coolify, also:**
+
+- **Domains**: give only the **web** service your domain (`https://www.example.com`, no port). The admin is then at
+  `https://www.example.com/admin`; the admin and builder services need no domain.
+- **Advanced → Auto Deploy**: off. The builder already updates the site after every save.
+- **Available at Buildtime** stays off for every setting: they are only needed when Lichtval runs.
+
+After a change to the settings: **Redeploy** on Coolify, or `docker compose up -d` again.
+
+### Updating
+
+A copy made with **Use this template** does not update by itself: GitHub copies the files once. To get a new
+version of Lichtval, go to your repository's **Actions → Update Lichtval → Run workflow**. It updates everything
+except your photos and texts (`content/`) in one commit. On Coolify, click **Redeploy** afterwards. More in
+[docs/setup.md](docs/setup.md#updating-lichtval).
+
+### Making the token
+
+On GitHub: your picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+[Generate new token](https://github.com/settings/personal-access-tokens/new)**.
+
+1. **Token name**: anything, e.g. "Portfolio admin".
+2. **Expiration**: up to a year, or none. Put a reminder in your calendar to renew it.
+3. **Repository access**: **Only select repositories** → your site repository, nothing else.
+4. **Permissions → Repository permissions → Contents: Read and write**. GitHub adds Metadata (read) by itself.
+5. **Generate token** and copy it right away (it starts with `github_pat_`): GitHub shows it only once.
+
+The token can only read and write the files of that one repository. Keep it in Coolify or in `.env` only, never in
+the repository itself.
 
 **On Netlify**, no terminal at all:
 
