@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Coolify: a `PORT` variable no longer moves the admin and the builder to another port inside their containers
+  (the cause of a 502 at `/admin`). Their ports are fixed in `compose.yaml`.
 - Coolify: the compose file no longer stops the build when `GITHUB_TOKEN` or `GITHUB_REPO` are only set for
   runtime. The setup guide has the Coolify steps one by one.
 - Coolify: the compose file no longer opens port 8080 on the server, which failed when that port was taken.

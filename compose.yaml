@@ -41,6 +41,9 @@ services:
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
       SITE_URL: ${SITE_URL:-}
       POLL_MINUTES: ${POLL_MINUTES:-5}
+      # Fixed: web and admin look for the builder here. (PORT is the
+      # machine's port for the site, see compose.override.yaml.)
+      PORT: "8090"
       BUILD_SECRET: ${BUILD_SECRET:-}
     volumes:
       - site:/data
@@ -58,6 +61,9 @@ services:
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
       SITE_URL: ${SITE_URL:-}
       BUILDER_URL: http://builder:8090
+      # Fixed: the web server passes /admin on to this port.
+      HOST: 0.0.0.0
+      PORT: "4321"
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
