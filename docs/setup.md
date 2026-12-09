@@ -67,7 +67,7 @@ Steps:
    | Key | Value |
    |---|---|
    | `GITHUB_TOKEN` | The token from step 2 (mark it secret) |
-   | `GITHUB_REPO` | Your repository as `owner/name`, e.g. `ries/portfolio` |
+   | `GITHUB_REPO` | Your repository as `owner/name`, e.g. `anna/portfolio` |
    | `ADMIN_PASSWORD` | A password for the admin, at least 12 characters (mark it secret) |
    | `SITE_URL` | The site's address, e.g. `https://www.example.com` |
 
@@ -193,7 +193,7 @@ to send mail, for example from your mail provider or a service such as Postmark,
 |---|---|
 | `SMTP_URL` | `smtps://user:password@smtp.example.com:465` |
 | `MAIL_FROM` | `Portfolio <admin@example.com>` (optional; an address your SMTP account may send from) |
-| `EDITORS` | `Ries Westerlaken <ries@example.com>, niels@example.com` (separated by commas) |
+| `EDITORS` | `Anna Jansen <anna@example.com>, sam@example.com` (separated by commas) |
 | `ADMIN_URL` | `https://admin.example.com`, the admin's address. Not needed on Netlify, nor on your own server when `SITE_URL` is set. |
 
 An editor enters their address, receives a link that works once for 15 minutes, and stays logged in for 30 days.

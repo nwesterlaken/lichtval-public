@@ -61,7 +61,7 @@ export function missingConfig(): string[] {
   return missing;
 }
 
-/** "Ries Westerlaken <ries@example.com>, niels@example.com" */
+/** "Anna Jansen <anna@example.com>, sam@example.com" */
 export function parseEditors(text: string): Editor[] {
   return text
     .split(/[,;\n]+/)

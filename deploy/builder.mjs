@@ -43,7 +43,7 @@ const LOG_LINES = 60;
 function repoUrl() {
   if (env.GIT_URL) return env.GIT_URL;
   const match = String(env.GITHUB_REPO || "").trim().replace(/\.git$/, "").match(/([\w.-]+)\/([\w.-]+)$/);
-  if (!match) throw new Error("GITHUB_REPO is missing: set it to owner/name, e.g. ries/portfolio");
+  if (!match) throw new Error("GITHUB_REPO is missing: set it to owner/name, e.g. anna/portfolio");
   return `https://github.com/${match[1]}/${match[2]}.git`;
 }
 

@@ -6,6 +6,9 @@ Lichtval (Dutch for "fall of light") is a fast, quiet website for your photo ser
 photographers: drop in a whole series at once, drag photos into order, pick a cover, write a caption, publish.
 Your photos and texts stay plain files in your own GitHub repository. No database, no subscription, no trackers.
 
+**See it live: [lichtval.westerlaken.digital](https://lichtval.westerlaken.digital)**, the demo site, running on
+its own server with Docker and Coolify, exactly as described below.
+
 ![The demo site: series on the homepage](docs/images/site.webp)
 
 ![The series editor in the admin](docs/images/admin.webp)
@@ -107,7 +110,7 @@ Coolify lists them all by itself. Leave a setting **empty** to use its default; 
 | Setting | Needed | What to fill in | Example |
 |---|---|---|---|
 | `GITHUB_TOKEN` | yes | A GitHub token for your site repository: see [making the token](#making-the-token). Mark it secret on Coolify. | `github_pat_11AB…` |
-| `GITHUB_REPO` | yes | Your site repository, as `owner/name`: the part after `github.com/`. | `ries/portfolio` |
+| `GITHUB_REPO` | yes | Your site repository, as `owner/name`: the part after `github.com/`. | `anna/portfolio` |
 | `ADMIN_PASSWORD` | yes* | The password to log in to the admin, at least 12 characters. Mark it secret on Coolify. | `four random words together` |
 | `SITE_URL` | yes | The site's address, with `https://` and without a `/` at the end. | `https://www.example.com` |
 | `GITHUB_BRANCH` | no | The branch the site is on. Empty: `main`. | `main` |
@@ -115,7 +118,7 @@ Coolify lists them all by itself. Leave a setting **empty** to use its default; 
 | `POLL_MINUTES` | no | How often the site checks for changes made on GitHub itself. Empty: every 5 minutes. `0`: never. | `5` |
 | `SMTP_URL` | no* | To log in with a link by e-mail instead of a password: the mail server. | `smtps://user:password@smtp.example.com:465` |
 | `MAIL_FROM` | no | The sender of those mails: an address your mail server may send from. Empty: `no-reply@` your domain. | `Portfolio <admin@example.com>` |
-| `EDITORS` | no* | Who may log in by e-mail, separated by commas. | `Ries <ries@example.com>, niels@example.com` |
+| `EDITORS` | no* | Who may log in by e-mail, separated by commas. | `Anna Jansen <anna@example.com>, sam@example.com` |
 | `SESSION_SECRET` | no | A long random text that signs logins. Empty: made from the token (a new token then logs everyone out). Make one with `openssl rand -hex 32`. | `9f2c…` (64 characters) |
 | `BUILD_SECRET` | no | The key between the admin and the builder. Leave it empty: one is made from the token. | |
 
@@ -190,12 +193,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the parts fit together and what t
 - Optionally, "log in with GitHub" next to the password and e-mail login.
 
 Done: own login by password or e-mail link and a pages editor (0.2); everything set up in the admin, and
-the admin on Netlify (0.3).
+the admin on Netlify (0.3); your own server with one `docker compose up`, a builder and live build status, and an
+update button for copies (0.4).
 
 ## Credits
 
-Lichtval started as the portfolio of photographer [Ries Westerlaken](https://rieswesterlaken.nl) and was
-generalised so anyone can use it. The demo photos are generated abstract images, free to use.
+The demo photos are generated abstract images, free to use.
 
 Built with [Eleventy](https://www.11ty.dev), [Astro](https://astro.build), [markdown-it](https://github.com/markdown-it/markdown-it),
 [Nodemailer](https://nodemailer.com) and [sharp](https://sharp.pixelplumbing.com). Typefaces from [Fontsource](https://fontsource.org).
